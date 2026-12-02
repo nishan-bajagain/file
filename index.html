@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Repository Files</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111c2d;--panel2:#17243a;--line:#263750;--text:#edf4ff;--muted:#9aabc2;--accent:#7c9cff;--green:#74d6a0}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#101d32,#090f1b 60%);color:var(--text);font:15px/1.5 Inter,system-ui,Segoe UI,Arial,sans-serif;min-height:100vh}
+.wrap{max-width:1050px;margin:0 auto;padding:38px 22px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:25px}
+.brand{display:flex;align-items:center;gap:13px}.mark{width:45px;height:45px;border-radius:14px;background:#24385d;display:grid;place-items:center;font-size:23px}
+h1{font-size:clamp(23px,4vw,31px);margin:0;letter-spacing:-.7px}.sub{color:var(--muted);margin:4px 0 0;font-size:13px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px;white-space:nowrap}
+.panel{background:#111c2deF;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 55px #0004}
+.toolbar{padding:18px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.search{flex:1;min-width:210px;position:relative}.search input{width:100%;padding:12px 14px 12px 40px;background:#0b1423;border:1px solid #30425d;border-radius:11px;color:var(--text);font:inherit;outline:none}.search input:focus{border-color:var(--accent)}.search span{position:absolute;left:14px;top:10px;color:var(--muted)}
+select,.refresh{background:#17243a;color:var(--text);border:1px solid #30425d;border-radius:10px;padding:11px 13px;font:inherit}
+.refresh{cursor:pointer}.refresh:hover,.download:hover{filter:brightness(1.12)}
+.stats{display:flex;gap:18px;padding:13px 19px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line)}
+.filehead,.file{display:grid;grid-template-columns:minmax(0,1fr) 105px 110px;gap:12px;align-items:center;padding:12px 19px}
+.filehead{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:#8194af;background:#0d1727}
+.file{border-bottom:1px solid #202e43;min-height:66px}.file:last-child{border-bottom:0}.file:hover{background:#17243a}
+.filemain{display:flex;align-items:center;gap:12px;min-width:0}.fileicon{width:38px;height:38px;border-radius:10px;background:#22314a;display:grid;place-items:center;font-size:18px;flex:none}
+.namebox{min-width:0}.filename{font-weight:650;overflow-wrap:anywhere}.filepath{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.size{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.download{justify-self:end;text-decoration:none;background:#29477c;border:1px solid #4266a6;color:white;border-radius:9px;padding:8px 12px;font-weight:650;font-size:12px;white-space:nowrap}
+.state{padding:40px 20px;text-align:center;color:var(--muted)}.state strong{display:block;color:var(--text);font-size:16px;margin-bottom:5px}.error{color:#ffb1b1}
+.foot{font-size:12px;color:#8192aa;margin-top:15px;text-align:center}.foot a{color:#a9c0ff}
+@media(max-width:620px){.wrap{padding:24px 12px}.top{align-items:flex-start;flex-direction:column}.filehead,.file{grid-template-columns:minmax(0,1fr) 76px}.filehead span:nth-child(2),.file .size{display:none}.file{padding:11px 12px}.toolbar{padding:13px}.stats{padding:11px 13px}.download{padding:8px 9px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top">
+  <div class="brand"><div class="mark">📁</div><div><h1>Repository Files</h1><p class="sub" id="repoLabel">Loading repository…</p></div></div>
+  <div class="pill" id="branchLabel">GitHub repository</div>
+ </header>
+ <section class="panel">
+  <div class="toolbar">
+   <label class="search"><span>⌕</span><input id="search" type="search" placeholder="Search files by name or path…" aria-label="Search files"></label>
+   <select id="typeFilter" aria-label="Filter by file type"><option value="">All file types</option></select>
+   <button class="refresh" id="refresh" type="button">↻ Refresh</button>
+  </div>
+  <div class="stats"><span id="fileCount">— files</span><span id="totalSize">— total</span><span id="updated">Live from GitHub</span></div>
+  <div class="filehead"><span>Name</span><span>Size</span><span style="text-align:right">Action</span></div>
+  <div id="files"><div class="state"><strong>Scanning repository…</strong>Please wait.</div></div>
+ </section>
+ <p class="foot">Files are listed directly from the GitHub repository. Downloads are served by GitHub.</p>
+</div>
+<script>
+/*
+  OPTIONAL CONFIG:
+  If automatic detection does not work (for example, using a custom domain),
+  enter your repository details below.
+*/
+const REPO_OWNER = ""; // e.g. "your-username"
+const REPO_NAME  = ""; // e.g. "your-repository"
+const BRANCH     = ""; // leave blank to use the default branch
+const FOLDER_PATH = ""; // optional folder inside the repo, e.g. "public/files"
+
+const el=id=>document.getElementById(id);
+let allFiles=[];
+function detectRepo(){
+ if(REPO_OWNER && REPO_NAME) return {owner:REPO_OWNER,repo:REPO_NAME};
+ const host=location.hostname;
+ const parts=location.pathname.split('/').filter(Boolean);
+ if(host.endsWith('.github.io')){
+   const owner=host.split('.')[0];
+   // A user/org site is hosted from owner.github.io; project sites include /repo/ in the path.
+   if(parts.length) return {owner,repo:decodeURIComponent(parts[0])};
+   return {owner,repo:owner+'.github.io'};
+ }
+ throw new Error('Cannot detect this GitHub repository. Set REPO_OWNER and REPO_NAME near the bottom of index.html.');
+}
+function fmtSize(n){if(!Number.isFinite(n))return '—';if(n<1024)return n+' B';const units=['KB','MB','GB'];let v=n/1024,i=0;while(v>=1024&&i<2){v/=1024;i++}return v.toFixed(v>=10?1:2)+' '+units[i]}
+function iconFor(name){
+ const ext=(name.split('.').pop()||'').toLowerCase();
+ const map={pdf:'📕',doc:'📘',docx:'📘',ppt:'📙',pptx:'📙',xls:'📗',xlsx:'📗',csv:'📊',txt:'📄',md:'📝',html:'🌐',css:'🎨',js:'⚙️',ts:'⚙️',json:'🧩',zip:'🗜️',rar:'🗜️',png:'🖼️',jpg:'🖼️',jpeg:'🖼️',gif:'🖼️',svg:'🖼️',mp4:'🎬',mp3:'🎵',wav:'🎵',py:'🐍',java:'☕',apk:'📦'};
+ return map[ext]||'📄';
+}
+function extFor(path){const name=path.split('/').pop();const i=name.lastIndexOf('.');return i>0?name.slice(i+1).toLowerCase():'no extension'}
+function rawUrl(owner,repo,branch,path){return `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${path.split('/').map(encodeURIComponent).join('/')}`}
+async function scan(){
+ const button=el('refresh');button.disabled=true;el('files').innerHTML='<div class="state"><strong>Scanning repository…</strong>Getting the latest file list from GitHub.</div>';
+ try{
+  const {owner,repo}=detectRepo();
+  const api=`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const headers={Accept:'application/vnd.github+json'};
+  const repoInfo=await fetch(api,{headers});
+  if(!repoInfo.ok)throw new Error(repoInfo.status===404?'Repository not found or it is private.':'GitHub API request failed ('+repoInfo.status+').');
+  const info=await repoInfo.json(),branch=BRANCH||info.default_branch;
+  el('repoLabel').textContent=owner+'/'+repo;
+  el('branchLabel').textContent='Branch: '+branch;
+  const branchRes=await fetch(`${api}/branches/${encodeURIComponent(branch)}`,{headers});
+  if(!branchRes.ok)throw new Error('Could not load branch "'+branch+'".');
+  const branchData=await branchRes.json();
+  const treeRes=await fetch(`${api}/git/trees/${branchData.commit.sha}?recursive=1`,{headers});
+  if(!treeRes.ok)throw new Error('Could not scan repository tree.');
+  const tree=await treeRes.json();
+  if(tree.truncated)throw new Error('Repository is too large for a complete GitHub tree scan.');
+  const prefix=FOLDER_PATH.replace(/^\/+|\/+$/g,'');
+  allFiles=tree.tree.filter(x=>x.type==='blob'&&(!prefix||x.path.startsWith(prefix+'/'))).map(x=>({...x,relative:prefix?x.path.slice(prefix.length+1):x.path})).filter(x=>x.relative);
+  allFiles.sort((a,b)=>a.path.localeCompare(b.path));
+  const types=[...new Set(allFiles.map(x=>extFor(x.path)))].sort();
+  el('typeFilter').innerHTML='<option value="">All file types</option>'+types.map(t=>`<option value="${t}">.${t}</option>`).join('');
+  el('updated').textContent='Branch: '+branch;
+  render();
+ }catch(e){
+  el('files').innerHTML=`<div class="state error"><strong>Unable to load files</strong>${escapeHtml(e.message)}</div>`;
+  el('fileCount').textContent='0 files';el('totalSize').textContent='—';
+ }finally{button.disabled=false}
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ const q=el('search').value.trim().toLowerCase(),type=el('typeFilter').value;
+ const filtered=allFiles.filter(f=>(!q||f.path.toLowerCase().includes(q))&&(!type||extFor(f.path)===type));
+ el('fileCount').textContent=filtered.length+' of '+allFiles.length+' files';
+ el('totalSize').textContent=fmtSize(filtered.reduce((n,f)=>n+(f.size||0),0))+' shown';
+ if(!filtered.length){el('files').innerHTML='<div class="state"><strong>No matching files</strong>Try another search or file type.</div>';return}
+ el('files').innerHTML=filtered.map(f=>{
+  const name=f.path.split('/').pop(),url=rawUrl(detectRepo().owner,detectRepo().repo,BRANCH||el('branchLabel').textContent.replace('Branch: ',''),f.path);
+  return `<article class="file"><div class="filemain"><div class="fileicon">${iconFor(name)}</div><div class="namebox"><div class="filename">${escapeHtml(name)}</div><div class="filepath">${escapeHtml(f.path)}</div></div></div><div class="size">${fmtSize(f.size||0)}</div><a class="download" href="${url}" download="${escapeHtml(name)}" target="_blank" rel="noopener">↓ Download</a></article>`;
+ }).join('');
+}
+el('search').addEventListener('input',render);
+el('typeFilter').addEventListener('change',render);
+el('refresh').addEventListener('click',scan);
+scan();
+</script>
+</body>
+</html>
